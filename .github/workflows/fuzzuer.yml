@@ -116,9 +116,13 @@ jobs:
             # A qualify-only run spends no budget and so produces no finding to file.
             # Saying so explicitly keeps a health check from ever touching the tracker.
             echo 'issues=false' >> "$GITHUB_OUTPUT"
+            # The ground-truth board, on the health check and not on the sweep. See the
+            # `test:` input below for why it is tied to this branch of the decision.
+            echo 'test=true' >> "$GITHUB_OUTPUT"
           else
             echo "qualify=${IN_QUALIFY:-false}" >> "$GITHUB_OUTPUT"
             echo 'issues=true' >> "$GITHUB_OUTPUT"
+            echo "test=${IN_QUALIFY:-false}" >> "$GITHUB_OUTPUT"
           fi
           echo "budget=${IN_BUDGET:-600}" >> "$GITHUB_OUTPUT"
 
@@ -128,10 +132,13 @@ jobs:
         # but `v1` moves, and the first thing anyone asks about a finding is which
         # FuzzUEr produced it -- a tag that moves under you cannot answer that, and
         # this repository had a run pinned to a month-old `v1` for exactly that reason.
-        # v1.1.14 is the release whose check battery (59 scripts, ~1900 assertions) and
-        # Action smoke are both green, and whose firness submodule commit is on its own
-        # remote so a recursive clone of this pin resolves.
-        uses: BreakingBoot/FuzzUEr@v1.1.14
+        # A full commit sha rather than a release tag for this one: the `test:` input
+        # and the vendored DVSH handler it grades landed after v1.1.14, and a tag that
+        # does not exist yet cannot be pinned. Just as immutable, and it answers "which
+        # FuzzUEr produced this finding" the same way. Swap it for v1.1.15 or later when
+        # one is cut. Its firness submodule commit is on its own remote, so a recursive
+        # clone of this pin resolves.
+        uses: BreakingBoot/FuzzUEr@a1215c50cef5f17c66a962077cfdee23aa3718ae
         with:
           out: ${{ steps.where.outputs.out }}
           # This checkout, and no `ref:` -- so the action fuzzes whatever commit this
@@ -172,6 +179,21 @@ jobs:
           # artifact, which from the tracker is indistinguishable from having found
           # nothing more.
           max-issues: 150
+          # Put known bugs in the firmware and FAIL if they are not found. Without this
+          # a green run means "the pipeline completed", not "the sanitizer in this build
+          # can still see a bug" -- and the second is the claim a finding rests on. It
+          # builds the SanBench drivers and the vendored DVSH SMI handler into the image,
+          # scores fifty deliberate defects across heap, stack and global memory inside
+          # SMRAM, and grades them per row against a recorded baseline: a class that was
+          # detected and is not any more fails the stage.
+          #
+          # On the health check and not on the weekly sweep, for two reasons. It adds
+          # about eighty minutes of boots. More importantly it makes the benchmark's own
+          # protocols fuzzable targets, and their defects are deliberate -- on a run that
+          # files issues, that is fifty planted bugs arriving in the tracker beside the
+          # real ones. A qualify run spends no budget and files nothing, so neither
+          # applies there.
+          test: ${{ steps.plan.outputs.test }}
           # A finding is not a build failure. The issues and the artifact are the report;
           # turning the job red as well only trains people to ignore it.
           fail-on-findings: false
@@ -223,4 +245,5 @@ jobs:
             ${{ steps.where.outputs.out }}/bugs.json
             ${{ steps.where.outputs.out }}/run.json
             ${{ steps.where.outputs.out }}/bench_cases.log
+            ${{ steps.where.outputs.out }}/bench_dvsh.log
             ${{ steps.where.outputs.out }}/reproducers
