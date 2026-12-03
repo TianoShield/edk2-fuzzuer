@@ -132,13 +132,17 @@ jobs:
         # but `v1` moves, and the first thing anyone asks about a finding is which
         # FuzzUEr produced it -- a tag that moves under you cannot answer that, and
         # this repository had a run pinned to a month-old `v1` for exactly that reason.
-        # A full commit sha rather than a release tag for this one: the `test:` input
-        # and the vendored DVSH handler it grades landed after v1.1.14, and a tag that
-        # does not exist yet cannot be pinned. Just as immutable, and it answers "which
-        # FuzzUEr produced this finding" the same way. Swap it for v1.1.15 or later when
-        # one is cut. Its firness submodule commit is on its own remote, so a recursive
-        # clone of this pin resolves.
-        uses: BreakingBoot/FuzzUEr@a1215c50cef5f17c66a962077cfdee23aa3718ae
+        # v1.1.15 is the first release carrying the `test:` input and the vendored DVSH
+        # handler it grades; v1.1.14, which the other branches here pin, declares neither
+        # `test:` nor `dvsh:`. An input an action does not declare only warns, so that pin
+        # would run the whole sweep and report nothing about the board -- green, and blind.
+        # It was pinned to v1.1.15's commit sha while no tag existed; the tag names that
+        # same commit, a1215c50 -- recorded here because a tag is the one mutable part of
+        # this pin, and nothing in this workflow checks it. Every submodule commit
+        # it records is on its own remote, so a recursive clone of this pin resolves --
+        # that was verified before the tag was cut, because `checks.yml` skips any
+        # submodule declaring no branch and three of them declare none.
+        uses: BreakingBoot/FuzzUEr@v1.1.15
         with:
           out: ${{ steps.where.outputs.out }}
           # This checkout, and no `ref:` -- so the action fuzzes whatever commit this
